@@ -14,6 +14,28 @@ app.use(express.static(path.join(__dirname)));
 let clients = [];
 let movies = {};
 
+// Save movies to file for persistence
+const fs = require('fs');
+const MOVIES_FILE = 'movies.json';
+
+// Load movies from file on startup
+try {
+    if (fs.existsSync(MOVIES_FILE)) {
+        movies = JSON.parse(fs.readFileSync(MOVIES_FILE, 'utf8'));
+    }
+} catch (error) {
+    console.error('Error loading movies:', error);
+}
+
+// Save movies to file
+function saveMovies() {
+    try {
+        fs.writeFileSync(MOVIES_FILE, JSON.stringify(movies, null, 2));
+    } catch (error) {
+        console.error('Error saving movies:', error);
+    }
+}
+
 // WebSocket connection handler
 wss.on('connection', (ws) => {
     console.log('New client connected');
@@ -37,12 +59,27 @@ wss.on('connection', (ws) => {
                     videoUrl: data.videoUrl
                 };
 
+                // Save to file
+                saveMovies();
+
                 // Broadcast to all clients
                 broadcast({
                     type: 'movie-added',
                     code: data.code,
                     movie: movies[data.code]
                 });
+            } else if (data.type === 'delete-movie') {
+                // Delete movie from server storage
+                if (movies[data.code]) {
+                    delete movies[data.code];
+                    saveMovies();
+
+                    // Broadcast deletion to all clients
+                    broadcast({
+                        type: 'movie-deleted',
+                        code: data.code
+                    });
+                }
             } else if (data.type === 'search-movie') {
                 // Handle search requests
                 const movie = movies[data.code];

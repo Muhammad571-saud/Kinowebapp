@@ -21,6 +21,11 @@ function connectWebSocket() {
             console.log('New movie added:', data.code);
         } else if (data.type === 'search-result') {
             handleSearchResult(data);
+        } else if (data.type === 'movie-deleted') {
+            if (movies[data.code]) {
+                delete movies[data.code];
+                console.log('Movie deleted:', data.code);
+            }
         }
     };
 
@@ -51,6 +56,10 @@ const movieName = document.getElementById('movie-name');
 const movieCode = document.getElementById('movie-code');
 const movieTypeSelect = document.getElementById('movie-type-select');
 const publishBtn = document.getElementById('publish-btn');
+
+// Delete form elements
+const deleteCode = document.getElementById('delete-code');
+const deleteBtn = document.getElementById('delete-btn');
 
 // Search elements
 const searchInput = document.getElementById('search-input');
@@ -149,6 +158,34 @@ searchBtn.onclick = function() {
         }));
     } else {
         alert('Connection to server lost. Please refresh the page.');
+    }
+}
+
+// Delete movie
+deleteBtn.onclick = function() {
+    const code = deleteCode.value.trim();
+    if (!code) {
+        alert('Please enter a movie code to delete');
+        return;
+    }
+
+    if (!movies[code]) {
+        alert('Movie not found');
+        return;
+    }
+
+    if (confirm(`Are you sure you want to delete the movie "${movies[code].name}"?`)) {
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+                type: 'delete-movie',
+                code: code
+            }));
+
+            alert('Movie deleted successfully!');
+            deleteCode.value = '';
+        } else {
+            alert('Connection to server lost. Please try again.');
+        }
     }
 }
 
